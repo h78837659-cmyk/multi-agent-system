@@ -1,0 +1,9 @@
+.env
+.venv/
+__pycache__/
+app.py
+pipeline.py
+agents.py
+tools.py
+test_research.py
+requirements-local.txt

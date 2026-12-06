@@ -24,17 +24,14 @@ function setPhase(key) {
   el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';   // replay the fade-in
 }
 
-async function poll(jobId) {
-  for (;;) {
-    const res = await fetch(`/api/status/${jobId}`);
-    const job = await res.json();
-    if (!res.ok) throw new Error(job.error || 'Status check failed');
-    setPhase(job.current);
-    if (job.status === 'done') return job.results;
-    if (job.status === 'error') throw new Error(job.error || 'The report failed');
-    await new Promise((r) => setTimeout(r, 700));
-  }
+// The whole pipeline runs in one request (it must, on serverless hosts), so the
+// loading messages advance on a timer that roughly matches a typical run.
+let phaseTimers = [];
+function startPhases() {
+  setPhase('search');
+  phaseTimers = [setTimeout(() => setPhase('reader'), 3000), setTimeout(() => setPhase('writer'), 6000)];
 }
+function stopPhases() { phaseTimers.forEach(clearTimeout); phaseTimers = []; }
 
 const btn = $('#gen'), label = $('#gen-label'), input = $('#topic');
 let lastReport = '';
@@ -44,19 +41,20 @@ $('#ask').addEventListener('submit', async (e) => {
   const topic = input.value.trim() || `the most important science, technology and world news on ${today}`;
   btn.disabled = true; btn.classList.add('busy'); label.textContent = 'Generating…';
   $('#error').hidden = true; $('#report').hidden = true; phase = null;
-  $('#loader').hidden = false; setPhase('search');
+  $('#loader').hidden = false; startPhases();
   try {
     const res = await fetch('/api/run', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ topic }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Request failed');
-    const results = await poll(data.job_id);
-    showReport(results.writer || '');
+    // a host timeout can return an HTML error page instead of JSON
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || (res.status === 504 ? 'The report took too long. Please try again.' : `Request failed (${res.status})`));
+    showReport(data.report || '');
   } catch (err) {
     $('#error').textContent = err.message; $('#error').hidden = false;
   } finally {
+    stopPhases();
     $('#loader').hidden = true; btn.disabled = false; btn.classList.remove('busy');
     label.textContent = 'Generate report';
   }

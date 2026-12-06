@@ -1,0 +1,9 @@
+# Everything for local use: the website plus the CLI (pipeline.py) and Streamlit app (app.py).
+# Install with: pip install -r requirements-local.txt
+-r requirements.txt
+
+langchain>=0.2.0
+langchain-core>=0.2.0
+langchain-community>=0.2.0
+langchain-openai>=0.1.0
+streamlit>=1.30.0
