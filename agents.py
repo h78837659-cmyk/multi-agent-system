@@ -1,3 +1,4 @@
+import os
 from langchain.agents import create_agent
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
@@ -8,7 +9,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 #model setup 
-llm = ChatOpenAI(model = "gpt-4o-mini",temperature=0)
+llm = ChatOpenAI(
+    model = "openai/gpt-oss-20b",
+    temperature = 0,
+    base_url = "https://api.groq.com/openai/v1",
+    api_key = os.getenv("GROQ_API_KEY"),
+    max_retries = 8,  # shortcut: Groq free tier 429s on tokens-per-minute; retries wait out the window, upgrade the Groq plan to remove
+)
 
 
 #1st agent 
