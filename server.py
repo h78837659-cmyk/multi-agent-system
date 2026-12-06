@@ -16,7 +16,10 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from agents import build_reader_agent, build_search_agent, critic_chain, writer_chain  # noqa: E402
+import re  # noqa: E402
+
+from agents import writer_chain  # noqa: E402
+from tools import scrape_url, web_search  # noqa: E402
 
 WEB_DIR = Path(__file__).parent / "web"
 HOST, PORT = "127.0.0.1", 8000
@@ -42,24 +45,16 @@ def invoke_text(chain, payload, tries=3):
 
 
 def run_job(job_id, topic):
+    # Search and scrape call the tools directly (no LLM round trips), so only the writer uses the model.
     results = {}
     try:
         update_job(job_id, current="search")
-        search = build_search_agent().invoke({
-            "messages": [("user", f"Find recent, reliable and detailed information about: {topic}")]
-        })
-        results["search"] = search["messages"][-1].content
+        results["search"] = web_search.invoke({"query": topic})
         update_job(job_id, done=list(results), results=dict(results), current="reader")
 
-        reader = build_reader_agent().invoke({
-            "messages": [("user",
-                f"Based on the following search results about '{topic}', "
-                f"pick the most relevant URL and scrape it for deeper content.\n\n"
-                f"Search Results:\n{results['search'][:800]}"
-            )]
-        })
-        # the model's final message can be blank; fall back to the scraped tool output before it
-        results["reader"] = next((m.content for m in reversed(reader["messages"]) if m.content), "")
+        # read the top 2 sources in full so the report has more detail than the search snippets
+        urls = re.findall(r"URL:\s*(\S+)", results["search"])[:2]
+        results["reader"] = "\n\n".join(f"SOURCE: {u}\n{scrape_url.invoke({'url': u})}" for u in urls)
         update_job(job_id, done=list(results), results=dict(results), current="writer")
 
         results["writer"] = invoke_text(writer_chain, {
@@ -69,9 +64,6 @@ def run_job(job_id, topic):
                 f"DETAILED SCRAPED CONTENT:\n{results['reader']}"
             ),
         })
-        update_job(job_id, done=list(results), results=dict(results), current="critic")
-
-        results["critic"] = invoke_text(critic_chain, {"report": results["writer"]})
         update_job(job_id, status="done", done=list(results), results=dict(results), current=None)
     except Exception as exc:  # shown to the user; keep it short, no secrets in it
         update_job(job_id, status="error", current=None, done=list(results),

@@ -10,7 +10,8 @@ load_dotenv()
 
 #model setup 
 llm = ChatOpenAI(
-    model = "openai/gpt-oss-20b",
+    max_tokens = 900,  # Groq free tier caps qwen at 1000 output tokens per minute; keep each reply under it
+    model = "qwen/qwen3.8-27b",
     temperature = 0,
     base_url = "https://api.groq.com/openai/v1",
     api_key = os.getenv("GROQ_API_KEY"),
@@ -37,21 +38,35 @@ def build_reader_agent():
 #writer chain 
 
 writer_prompt = ChatPromptTemplate.from_messages([
-    ("system", "You are an expert research writer. Write clear, structured and insightful reports."),
-    ("human", """Write a detailed research report on the topic below.
+    ("system", "You are an expert research writer who explains things in simple, everyday English. "
+               "Write so a busy reader with no special background can understand everything on the first read."),
+    ("human", """Write a detailed research report on the topic below, using only the research gathered.
 
 Topic: {topic}
 
 Research Gathered:
 {research}
 
-Structure the report as:
-- Introduction
-- Key Findings (minimum 3 well-explained points)
-- Conclusion
-- Sources (list all URLs found in the research)
+Writing style:
+- Use simple to medium English: short sentences, common words, active voice.
+- When you must use a technical term, explain it in plain words the first time.
+- Use concrete details from the research: names, numbers, dates, places and examples.
+- Do not invent facts. If the research does not cover something, say so briefly.
+- Keep the whole report under 600 words so it is never cut off.
 
-Be detailed, factual and professional."""),
+Structure the report with these markdown headings:
+## Summary
+3 to 4 sentences that give the main points in plain language.
+## Background
+What the topic is and why people care about it.
+## Key Findings
+5 findings. Give each one a short bold title, then 2 to 3 sentences explaining it with details from the research.
+## What This Means
+Who is affected, what could happen next, and any open questions or risks.
+## Conclusion
+A short wrap-up in 2 to 3 sentences.
+## Sources
+A bullet list of every URL found in the research."""),
 ])
 
 writer_chain = writer_prompt | llm | StrOutputParser()
