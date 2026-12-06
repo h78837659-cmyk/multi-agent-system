@@ -140,6 +140,25 @@ a { color: inherit; }
 
 [hidden] { display: none !important; }
 
+/* ── phones ── */
+body { overflow-x: hidden; }
+.stage { min-height: 100svh; }   /* mobile browsers: excludes the address bar */
+@media (max-width: 640px) {
+  .stage { padding: 4rem 1.1rem calc(3rem + env(safe-area-inset-bottom)); }
+  .date { font-size: 0.7rem; letter-spacing: 0.16em; margin-bottom: 1rem; }
+  .wish { font-size: 2.5rem; letter-spacing: -1.2px; }
+  .ask { margin-top: 2rem; flex-direction: column; }
+  .ask input { min-width: 0; width: 100%; }
+  .ask .cta { width: 100%; }
+  .loader { margin-top: 2rem; }
+  .orb { width: 76px; height: 76px; }
+  .phase { font-size: 1.4rem; }
+  .report { margin-top: 2rem; padding: 1.25rem; border-radius: 1.1rem; }
+  .prose { font-size: 0.95rem; }
+  .prose h2 { font-size: 1.7rem; }
+  .prose h3 { font-size: 1.35rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
